@@ -1,6 +1,6 @@
 # AlphaDefect six-character visible-game deployment
 
-Current source version: **v0.2.2**. This patch fixes merchant capture after a purchase clears a product's underlying model. Version 0.2.1 added six-character model selection, movable controls, and per-run counter/control-state reset. The original Ironclad visible-game acceptance and the newer checks are recorded separately below; previous DLL hashes do not identify this updated build.
+Current source version: **v0.2.3**. This patch reads the live filtered combat-pile selection grid used by Hologram and similar choices. Version 0.2.2 fixed cleared merchant slots; version 0.2.1 added six-character model selection, movable controls, and per-run state reset. The original Ironclad visible-game acceptance and newer checks are recorded separately below; previous DLL hashes do not identify this updated build.
 
 Original Ironclad visible-game acceptance: automatically claimed rewards, selected a card, opened the map, selected the next floor and played in the second combat. F8/F9/F10 were tested through actual keyboard input. F9 executed exactly one card and returned to paused mode. Opening the game's own Escape pause menu also prevented dispatch (count remained 11 over a three-second observation). Reward-screen and combat step/auto/pause checks passed; see `deployment/test-output/live-controls-rewards.json`, `live-controls.json` and `final-live-status.json`. These historical checks do not establish a complete visible-game run or all six characters' UI coverage.
 
@@ -76,6 +76,10 @@ From the workspace in PowerShell:
 The launcher uses Steam's `steam://rungameid/2868840` entry point so the game receives its expected Steam context. Steam must be installed and signed in. Runtime tools remain inside this workspace; no global Python or .NET PATH change is required.
 
 ## Verification performed
+
+### Combat-pile selection regression (v0.2.3)
+
+The visible Hologram+ prompt showed three discard cards, but the bridge waited at `NCombatPileCardSelectScreen` because that class deliberately leaves its inherited `_cards` empty. The adapter now reads the grid's full filtered/sorted card list and invokes the screen's normal card-click handler. It preserves selection limits, selected indices, prompt and source metadata, and does not omit options merely because their visual holders are virtualized offscreen. `deployment/test-grid-selections.ps1` passed 12 assertions against the actual production field adapter and actual game UI types, covering empty/stale inherited data, current filtering/order, selected items, min/max/manual confirmation, source/prompt metadata, empty current grids and ordinary static selection screens. This fixture does not launch or change a game.
 
 ### Merchant purchase regression (v0.2.2)
 

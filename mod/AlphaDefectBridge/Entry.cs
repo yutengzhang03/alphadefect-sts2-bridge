@@ -12,7 +12,7 @@ namespace AlphaDefectBridge;
 [ModInitializer("Initialize")]
 public static class Entry
 {
-    public const string Version = "0.2.2";
+    public const string Version = "0.2.3";
     private static readonly System.Net.Http.HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly ConcurrentQueue<Action> Queue = new();
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };

@@ -1,5 +1,7 @@
 using Godot;
 using System.Runtime.CompilerServices;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Entities.CardRewardAlternatives;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -105,22 +107,31 @@ public static partial class LiveDecisions
 
     private static Decision GridSelection(NCardGridSelectionScreen screen,Player p)
     {
-        var cards=Cards(Member(screen,"_cards"));
-        var selected=Cards(Member(screen,"_selectedCards"));
-        var prefs=Member(screen,"_prefs") is CardSelectorPrefs pr ? pr : LiveSelectionTracker.CurrentPreferences;
-        bool upgrade=screen.GetType().Name.Contains("Upgrade");
-        SetSelection(cards,selected,prefs,1,1,false,upgrade?"FromDeckForUpgrade":"FromDeck");
+        var view=ReadGridSelection(screen);
+        var cards=view.Cards;
+        var selected=view.Selected;
+        var prefs=view.Preferences;
+        bool upgrade=view.Upgrade;
+        SetSelection(cards,selected,prefs,1,1,false,view.Method);
         var d=new Decision(DecisionKind.CardSelect){Context=upgrade?"选择升级的牌":"选择卡牌",Selected=selected.Count};
         var preview=FindAll<NConfirmButton>(screen).FirstOrDefault(b=>b.IsEnabled&&Visible(b));
         bool previewVisible=new[]{"%UpgradeSinglePreviewContainer","%UpgradeMultiPreviewContainer","%PreviewContainer"}
             .Any(path=>screen.GetNodeOrNull<Control>(path) is {Visible:true});
         if(!previewVisible)
         {
-            var grid=FindAll<NCardGrid>(screen).FirstOrDefault();
-            if(grid!=null)
+            var grid=Member(screen,"_grid") as NCardGrid ?? FindAll<NCardGrid>(screen).FirstOrDefault();
+            if(grid!=null && !grid.IsAnimatingOut && Member(grid,"_cardsAnimatingOutForSetCards") is not true)
                 foreach(var card in cards)
                 {
                     if(selected.Contains(card))continue;
+                    if(screen is NCombatPileCardSelectScreen)
+                    {
+                        // Combat-pile grids are virtualized. All SortedCards are legal visible-to-player options,
+                        // including rows currently outside the viewport; dispatch the same UI card-click handler.
+                        if(grid.CurrentlyDisplayedCardHolders.Any(HolderReady))
+                            d.Add(ActionKind.SelectCard,"选 "+card.Title,()=>ClickCombatPileCard(screen,card),a:card);
+                        continue;
+                    }
                     var h=FindAll<NGridCardHolder>(screen).FirstOrDefault(x=>ReferenceEquals(x.CardModel,card)&&HolderReady(x));
                     if(h!=null)d.Add(ActionKind.SelectCard,"选 "+card.Title,
                         ()=>grid.EmitSignal(NCardGrid.SignalName.HolderPressed,h),a:card,b:upgrade?Observation.UpgradedCopy(card):null);
@@ -131,6 +142,38 @@ public static partial class LiveDecisions
         // Match upstream: do not repeatedly open/cancel smith selections.
         if(!upgrade&&selected.Count==0&&close is {IsEnabled:true}&&Visible(close))d.Add(ActionKind.Leave,"取消选择",()=>close.ForceClick());
         return d;
+    }
+
+    private sealed record GridSelectionView(IReadOnlyList<CardModel> Cards,IReadOnlyList<CardModel> Selected,
+        CardSelectorPrefs? Preferences,bool Upgrade,string Method);
+
+    // Kept independent of Godot native calls so the real field adapter can be regression-tested.
+    private static GridSelectionView ReadGridSelection(NCardGridSelectionScreen screen)
+    {
+        bool combatPile=screen is NCombatPileCardSelectScreen;
+        // v0.114.0 intentionally leaves NCombatPileCardSelectScreen._cards empty. Its filtered,
+        // sorted live pile is stored by NCardGrid; CurrentlyDisplayedCards would omit virtualized rows.
+        var cards=combatPile
+            ? Cards((Member(screen,"_grid") as NCardGrid)?.SortedCards)
+            : Cards(Member(screen,"_cards"));
+        var selected=Cards(Member(screen,"_selectedCards")).Where(cards.Contains).ToList();
+        var prefs=Member(screen,"_prefs") is CardSelectorPrefs pr ? pr : LiveSelectionTracker.CurrentPreferences;
+        bool upgrade=screen.GetType().Name.Contains("Upgrade");
+        return new GridSelectionView(cards,selected,prefs,upgrade,
+            combatPile?"FromCombatPile":upgrade?"FromDeckForUpgrade":"FromDeck");
+    }
+
+    private static void ClickCombatPileCard(NCardGridSelectionScreen screen,CardModel card)
+    {
+        var view=ReadGridSelection(screen);
+        if(!view.Cards.Contains(card)||view.Selected.Contains(card))
+            throw new InvalidOperationException("选牌列表已变化，请重新计算下一步");
+        var method=screen.GetType().GetMethod("OnCardClicked",BindingFlags.Instance|BindingFlags.NonPublic,
+            binder:null,types:[typeof(CardModel)],modifiers:null)
+            ??throw new MissingMethodException(screen.GetType().FullName,"OnCardClicked");
+        try { method.Invoke(screen,[card]); }
+        catch(TargetInvocationException ex)when(ex.InnerException!=null)
+        { ExceptionDispatchInfo.Capture(ex.InnerException).Throw(); throw; }
     }
 
     private static Decision HandSelection(NPlayerHand hand,Player p)

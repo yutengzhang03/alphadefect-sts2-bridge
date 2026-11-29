@@ -3,7 +3,7 @@
   "name": "AlphaDefect 全角色助手",
   "author": "Local deployment",
   "description": "Local AlphaDefect policies for all six characters, with draggable auto/pause/step controls.",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "has_pck": false,
   "has_dll": true,
   "affects_gameplay": true
