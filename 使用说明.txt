@@ -1,4 +1,4 @@
-AlphaDefect 全角色助手 v0.2.1
+AlphaDefect 全角色助手 v0.2.2
 
 首次从 GitHub 获取项目：先阅读 docs/SETUP.md 准备依赖、权重并构建安装。以下说明用于已完成部署的环境。
 

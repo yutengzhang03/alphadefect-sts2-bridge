@@ -12,6 +12,7 @@ namespace AlphaDefectBridge;
 [ModInitializer("Initialize")]
 public static class Entry
 {
+    public const string Version = "0.2.2";
     private static readonly System.Net.Http.HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly ConcurrentQueue<Action> Queue = new();
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
@@ -53,7 +54,7 @@ public static class Entry
                 var generation = Interlocked.Read(ref _runGeneration);
                 Queue.Enqueue(() => { if (generation == _runGeneration) Control(command); });
             }, Log);
-            Log("Initialized: six character policies; controls F8/F9/F10; paused.");
+            Log($"Initialized v{Version}: six character policies; controls F8/F9/F10; paused.");
         }
         catch (Exception ex) { Log("INITIALIZE FAILED: " + ex); GD.PrintErr(ex); }
     }
@@ -355,7 +356,7 @@ public static class Entry
             _autoButton!.Text = _auto ? "暂停 F8" : "自动 F8";
         }
         Volatile.Write(ref _snapshot, JsonSerializer.Serialize(new {
-            version = "0.2.1", mode, auto = _auto, step_budget = _stepBudget, steps = _steps,
+            version = Version, mode, auto = _auto, step_budget = _stepBudget, steps = _steps,
             session_id = _runGeneration,
             scene = _scene, message = _message, error = _lastError, decision_id = _decisionId,
             state_key = _lastKey, last_executed_key = _lastExecutedKey, inference_pending = _pending != null,

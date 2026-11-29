@@ -1,6 +1,6 @@
 # AlphaDefect six-character visible-game deployment
 
-Current source version: **v0.2.1**. This update adds six-character model selection, movable controls, and per-run counter/control-state reset. The original Ironclad visible-game acceptance and the newer multi-character model checks are recorded separately below; the previous DLL hash is not an identifier for this updated build.
+Current source version: **v0.2.2**. This patch fixes merchant capture after a purchase clears a product's underlying model. Version 0.2.1 added six-character model selection, movable controls, and per-run counter/control-state reset. The original Ironclad visible-game acceptance and the newer checks are recorded separately below; previous DLL hashes do not identify this updated build.
 
 Original Ironclad visible-game acceptance: automatically claimed rewards, selected a card, opened the map, selected the next floor and played in the second combat. F8/F9/F10 were tested through actual keyboard input. F9 executed exactly one card and returned to paused mode. Opening the game's own Escape pause menu also prevented dispatch (count remained 11 over a three-second observation). Reward-screen and combat step/auto/pause checks passed; see `deployment/test-output/live-controls-rewards.json`, `live-controls.json` and `final-live-status.json`. These historical checks do not establish a complete visible-game run or all six characters' UI coverage.
 
@@ -76,6 +76,10 @@ From the workspace in PowerShell:
 The launcher uses Steam's `steam://rungameid/2868840` entry point so the game receives its expected Steam context. Steam must be installed and signed in. Runtime tools remain inside this workspace; no global Python or .NET PATH change is required.
 
 ## Verification performed
+
+### Merchant purchase regression (v0.2.2)
+
+Buying `THUNDER` in a visible Defect shop exposed an unconditional access to `MerchantCardEntry.CreationResult.Card` after the game cleared the purchased slot. Normal and fake merchants now resolve only stocked concrete card/relic/potion models and unused card-removal entries; empty, sold or unsupported entries never become observation objects. `deployment/test-merchant-entries.ps1` passed 38 assertions using the actual production resolver and the game's `ClearAfterPurchase` methods on isolated fixtures, including the reported THUNDER slot, restocking, missing underlying card, relic, potion and removal cases. These tests do not change a live game or player saves.
 
 ### Run lifecycle regression (v0.2.1)
 

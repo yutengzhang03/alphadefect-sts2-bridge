@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
@@ -280,12 +281,11 @@ public static partial class LiveDecisions
         if(inv==null)return d;
         foreach(var e in inv.AllEntries)
         {
-            var obj=EntryObject(e);
-            if(e is MerchantCardRemovalEntry { Used:true } || !e.IsStocked) continue;
+            if(!TryGetEntryObject(e,out var obj))continue;
             if(!e.EnoughGold) {d.Locked.Add((obj,e.Cost));continue;}
             if(e is MerchantPotionEntry && !p.HasOpenPotionSlots) {d.Shown.Add((obj,Zone.Offer,e.Cost));continue;}
             var entry=e;
-            d.Add(ActionKind.Buy,$"购买 {EntryLabel(e)} ({e.Cost})",()=>{RunManager.Instance.MerchantSynchronizer.PurchaseLocalEntry(entry);},a:obj,f0:e.Cost);
+            d.Add(ActionKind.Buy,$"购买 {EntryLabel(obj)} ({e.Cost})",()=>{RunManager.Instance.MerchantSynchronizer.PurchaseLocalEntry(entry);},a:obj,f0:e.Cost);
         }
         d.Add(ActionKind.Leave,"离开商店",()=>
         {
@@ -295,12 +295,32 @@ public static partial class LiveDecisions
             if(room.ProceedButton.IsEnabled)room.ProceedButton.ForceClick();
         });
         AddPotions(d,p);
-        if(!p.HasOpenPotionSlots && inv.AllEntries.Any(e=>e is MerchantPotionEntry && e.IsStocked && e.EnoughGold))AddDiscards(d,p);
+        if(!p.HasOpenPotionSlots && inv.AllEntries.Any(e=>e is MerchantPotionEntry && TryGetEntryObject(e,out _) && e.EnoughGold))AddDiscards(d,p);
         return d;
     }
-    private static object EntryObject(MerchantEntry e)=>e switch
-    { MerchantCardEntry c=>c.CreationResult.Card, MerchantRelicEntry {Model:{ } r}=>r, MerchantPotionEntry {Model:{ } p}=>p, _=>e };
-    private static string EntryLabel(MerchantEntry e)=>EntryObject(e) is AbstractModel m ? m.Id.Entry : "删牌";
+    /// <summary>Resolve only stocked, concrete products. Purchased slots remain in AllEntries,
+    /// but the game clears their CreationResult/Model; unknown or transient empty slots are not actions.</summary>
+    private static bool TryGetEntryObject(MerchantEntry? entry,[NotNullWhen(true)] out object? model)
+    {
+        model=null;
+        if(entry is not (MerchantCardEntry or MerchantRelicEntry or MerchantPotionEntry or MerchantCardRemovalEntry))return false;
+        if(entry is MerchantCardRemovalEntry {Used:true} || !entry.IsStocked)return false;
+        model=entry switch
+        {
+            MerchantCardEntry {CreationResult:{Card:{ } card}}=>card,
+            MerchantRelicEntry {Model:{ } relic}=>relic,
+            MerchantPotionEntry {Model:{ } potion}=>potion,
+            MerchantCardRemovalEntry removal=>removal,
+            _=>null,
+        };
+        return model!=null;
+    }
+    private static string EntryLabel(object model)=>model switch
+    {
+        AbstractModel m=>m.Id.Entry,
+        MerchantCardRemovalEntry=>"删牌",
+        _=>throw new InvalidOperationException("商店商品类型尚不支持"),
+    };
 
     private static void AddProceed(Decision d,Node node)
     {

@@ -113,12 +113,11 @@ public static partial class LiveDecisions
         var inv=model.Inventory;
         foreach(var e in inv.AllEntries)
         {
-            if(!e.IsStocked)continue;
-            var obj=EntryObject(e);
+            if(!TryGetEntryObject(e,out var obj))continue;
             if(!e.EnoughGold){d.Locked.Add((obj,e.Cost));continue;}
             var entry=e;
             // The fake merchant is an event-owned inventory, not the normal MerchantSynchronizer inventory.
-            d.Add(ActionKind.Buy,$"购买 {EntryLabel(e)} ({e.Cost})",async()=>{await entry.OnTryPurchaseUnsynchronized(inv);},a:obj,f0:e.Cost);
+            d.Add(ActionKind.Buy,$"购买 {EntryLabel(obj)} ({e.Cost})",async()=>{await entry.OnTryPurchaseUnsynchronized(inv);},a:obj,f0:e.Cost);
         }
         d.Add(ActionKind.Leave,"离开假商人",()=>
         {
