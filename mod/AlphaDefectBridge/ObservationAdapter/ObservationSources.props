@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <AlphaDefectEngine Condition="'$(AlphaDefectEngine)' == ''">$(MSBuildThisFileDirectory)../../../AlphaDefect-Public/game-v0.114.0/engine/Sts2Headless</AlphaDefectEngine>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(AlphaDefectEngine)/Engine/Decision.cs" Link="Upstream/Decision.cs" />
+    <Compile Include="$(AlphaDefectEngine)/Engine/Vocab.cs" Link="Upstream/Vocab.cs" />
+    <Compile Include="$(AlphaDefectEngine)/Engine/Observation.cs" Link="Upstream/Observation.cs" />
+    <Compile Include="$(AlphaDefectEngine)/Engine/ObservationOracle.cs" Link="Upstream/ObservationOracle.cs" />
+    <Compile Include="$(AlphaDefectEngine)/Engine/Obs/**/*.cs" LinkBase="Upstream/Obs" />
+    <Compile Include="$(AlphaDefectEngine)/Engine/Compat/**/*.cs" LinkBase="Upstream/Compat" />
+  </ItemGroup>
+</Project>

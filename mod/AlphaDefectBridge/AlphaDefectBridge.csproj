@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>AlphaDefectBridge</AssemblyName>
+    <GameDataDir Condition="'$(GameDataDir)' == '' and '$(STS2_GAME_DIR)' != ''">$(STS2_GAME_DIR)/data_sts2_windows_x86_64</GameDataDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="sts2"><HintPath>$(GameDataDir)/sts2.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="GodotSharp"><HintPath>$(GameDataDir)/GodotSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(GameDataDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <Import Project="ObservationAdapter/ObservationSources.props" />
+  <Target Name="ValidateGameDataDirectory" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(GameDataDir)' == '' or !Exists('$(GameDataDir)/sts2.dll')" Text="Game assemblies not found. Run deployment/build.ps1 -GameDir &quot;path/to/Slay the Spire 2&quot;, or pass -p:GameDataDir=path/to/data_sts2_windows_x86_64." />
+  </Target>
+</Project>

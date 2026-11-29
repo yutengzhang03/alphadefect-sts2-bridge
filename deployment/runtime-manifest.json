@@ -1,0 +1,20 @@
+{
+  "source_commit": "51b6ccba61d181740a040be0d76874a8f72ad544",
+  "game_version": "v0.114.0",
+  "game_build_id": "26909018",
+  "dotnet_sdk": "9.0.321",
+  "python": "3.12.15",
+  "torch": "2.15.0+cpu",
+  "numpy": "2.5.4",
+  "python_relative": ".venv/Scripts/python.exe",
+  "dotnet_relative": "runtime/dotnet/dotnet.exe",
+  "checkpoint_relative": "weights/ironclad_ema_v24782.pt",
+  "checkpoint_url": "https://github.com/hmty-CHEN/AlphaDefect-Public/releases/download/weights-v6/ironclad_ema_v24782.pt",
+  "checkpoint_sha256": "78ba58312335b1a49823fdaf6aa263ee46f9dae46b5d4753bc609eb671588f20",
+  "obs_format": 28,
+  "inference_device": "cpu",
+  "inference_precision": "fp32",
+  "headless_user_relative": "runtime/headless-user",
+  "game_cache_relative": "runtime/game/v0.114.0",
+  "upstream_patch": "VirtualFs.UserDir honors STS2_USER_DIR for project-local headless data."
+}

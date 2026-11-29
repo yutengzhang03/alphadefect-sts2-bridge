@@ -1,0 +1,13 @@
+diff --git a/game-v0.114.0/engine/Sts2Headless/VirtualFs.cs b/game-v0.114.0/engine/Sts2Headless/VirtualFs.cs
+index f80b3a5..bb85a58 100644
+--- a/game-v0.114.0/engine/Sts2Headless/VirtualFs.cs
++++ b/game-v0.114.0/engine/Sts2Headless/VirtualFs.cs
+@@ -6,7 +6,7 @@ namespace Sts2Headless;
+ public static class VirtualFs
+ {
+     public static string ResDir => Path.Combine(GameAssemblies.Dir, "res");
+-    public static string UserDir { get; } = Path.Combine(
++    public static string UserDir { get; } = System.Environment.GetEnvironmentVariable("STS2_USER_DIR") ?? Path.Combine(
+         System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile), ".local/share/sls2/user");
+ 
+     public static string Map(string path)

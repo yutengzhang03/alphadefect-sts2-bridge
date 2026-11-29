@@ -1,0 +1,44 @@
+# Local dependencies and the separately licensed upstream checkout
+/AlphaDefect-Public/
+/.venv/
+/runtime/
+/weights/
+/dist/
+
+# Player data, diagnostics, game-derived files and one-off local configuration
+/backups/
+/logs/
+/deployment/test-output/
+/deployment/inspect-actions/
+/deployment/configure_mods.py
+/local.settings.json
+/.env
+/.env.*
+!/.env.example
+
+# Build products and local editor state
+**/bin/
+**/obj/
+**/__pycache__/
+*.py[cod]
+*.pid
+*.log
+*.user
+*.suo
+/.vs/
+/.idea/
+
+# Defense in depth: game binaries/assets, saves and model checkpoints stay local
+*.dll
+*.exe
+*.pdb
+*.pck
+*.pt
+*.pth
+*.safetensors
+*.save
+*.save.backup
+*.mcr
+*.run
+*.run.backup
+*.zip

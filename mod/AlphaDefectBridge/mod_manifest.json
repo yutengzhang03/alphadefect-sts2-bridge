@@ -1,0 +1,10 @@
+{
+  "id": "AlphaDefectBridge",
+  "name": "AlphaDefect 铁甲助手",
+  "author": "Local deployment",
+  "description": "Local AlphaDefect Ironclad policy: auto, pause and one decision at a time.",
+  "version": "0.1.0",
+  "has_pck": false,
+  "has_dll": true,
+  "affects_gameplay": true
+}
