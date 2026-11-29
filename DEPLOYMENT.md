@@ -42,7 +42,7 @@ The bridge executes game actions on Godot's main thread. Inference is asynchrono
 
 The v0.2.1 counter belongs to the current run. Abandoning a run or entering a new run clears the action count, pending step/auto state and stale recommendations, and returns the controller to paused mode. It is not a persistent cumulative statistic restored across game restarts.
 
-Dragging the panel's title bar moves it; release saves the position and double-click resets it. This feature is implemented and compiles. Its complete visible drag/save/reset acceptance has not yet finished, so it is not listed as a passed visual test.
+Dragging the panel's title bar moves it; release saves the position and double-click resets it. Visible acceptance passed: a fast title-bar drag moved the panel from (1361, 155.5) to (1361, 436.75), the position was saved, double-click restored the default, and dragging it back to the right succeeded. Existing saved placement also survived game restarts. Event-local pointer coordinates avoid the stale OS-pointer position seen with batched mouse input.
 
 The serial inference service keeps only one active model and lazily replaces it on a character change. This avoids cross-model contamination of the upstream process-global `features.ATTEND` setting. Installed checkpoint hashes are validated and cached against file size and modification time. Health reports the service identifier, protocol version 2, six supported/available characters, per-model hash verification and the currently loaded policy.
 
@@ -80,6 +80,8 @@ The launcher uses Steam's `steam://rungameid/2868840` entry point so the game re
 ### Run lifecycle regression (v0.2.1)
 
 `deployment/test-run-lifecycle.ps1` exercises the actual production controller's pure run-boundary transition through reflection, without starting Godot or changing saves. All 57 assertions passed: same-run frames retain the count, abandoning/cleanup/game-over/menu reset it, a direct replacement with the same seed starts at zero, pending inference is detached immediately, and session-prefixed IDs and callback guards reject old work. Saving/exiting and loading a run starts a new in-memory counter; the count is not persisted across reloads.
+
+Visible regression also passed: a Silent run (session 1, format 23) executed one model-chosen event decision. Abandoning it immediately produced session 2 with zero decisions, no pending step and paused mode. A newly created Defect run became session 3 with zero decisions and format 19; recommendation-only correctly switched the model to Defect without increasing the count. Local evidence is in `silent-before-abandon.json`, `after-abandon.json`, `defect-after-silent-abandon.json` and `defect-recommendation-final.json` under the ignored test-output directory. This validates the reported abandon/new-run regression, not every character's complete visible run.
 
 The reports, raw frames, saved games, and local diagnostic logs named below remain in the original deployment and are intentionally ignored by Git. The verification scripts are tracked; generate new reports when testing your own installation.
 
@@ -123,7 +125,7 @@ This is not a claim of a complete visible-game run or exhaustive coverage. Rare 
 
 The visible test uses the game's own `modded` save area under its Steam profile. A predeployment backup is retained in `backups/steam-before-alphadefect`. Original Mod settings are backed up in `backups/settings-before-mod-isolation.save`.
 
-Existing workshop Mod files were retained, with other Mods temporarily disabled during the initial verification. UnlockTheSpire was subsequently enabled at the user's request; clicking its unlock control and confirming the resulting unlocks has not been completed. Enabling it alone must not be reported as successfully unlocking all characters. Compatibility with other Mods is not established. The profile-specific one-off Mod isolation script is intentionally excluded from this repository. Use the game's Mod management UI to select the desired Mods.
+Existing workshop Mod files were retained, with other Mods temporarily disabled during the initial verification. UnlockTheSpire was subsequently enabled at the user's request. Its actual unlock button was clicked; the Mod logged "Unlocked all!" and the six character choices were visibly available. Compatibility with other Mods is not established. The profile-specific one-off Mod isolation script is intentionally excluded from this repository. Use the game's Mod management UI to select the desired Mods.
 
 The headless engine uses `runtime/headless-user`, separate from player saves. Its only upstream source modification is an optional `STS2_USER_DIR` override in `game-v0.114.0/engine/Sts2Headless/VirtualFs.cs`. Game assemblies and extracted localization needed for headless tests are cached locally in `runtime/game/v0.114.0`.
 
