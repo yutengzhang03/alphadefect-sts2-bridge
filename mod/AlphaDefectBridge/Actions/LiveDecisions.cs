@@ -41,24 +41,35 @@ namespace AlphaDefectBridge;
 /// No headless patches, simulated choices, RNG changes or save edits are used here.</summary>
 public static partial class LiveDecisions
 {
+    public static bool IsSupportedCharacter(string id) => BridgeObservation.SupportsCharacter(id);
     public static RunState? CurrentRunState => RunManager.Instance.DebugOnlyGetState();
     public static bool NavigationOnly { get; private set; }
     public static bool SelectionActive { get; private set; }
     public static string LastScreen { get; private set; } = "";
     private static NMerchantRoom? _leavingShop;
 
+    public static void ResetForNewRun()
+    {
+        _leavingShop = null;
+        NavigationOnly = SelectionActive = false;
+        LastScreen = "";
+        RewardAttempts.Clear();
+        LiveObservationContext.Reset();
+    }
+
     public static bool TryCapture(out Decision decision, out string stateKey, out string status)
     {
         decision = new Decision(DecisionKind.Stuck);
         stateKey = "";
         NavigationOnly = SelectionActive = false;
-        status = "等待进入单人铁甲对局";
+        status = "等待进入单人对局";
         if (!RunManager.Instance.IsInProgress) return false;
         var state = CurrentRunState;
         var player = state == null ? null : LocalContext.GetMe(state);
         if (state == null || player == null) return false;
         if (state.Players.Count != 1) { status = "仅支持单人对局"; return false; }
-        if (player.Character.Id.Entry != "IRONCLAD") { status = "请使用铁甲角色"; return false; }
+        if (!IsSupportedCharacter(player.Character.Id.Entry))
+        { status = $"当前角色 {player.Character.Id.Entry} 暂无已发布模型，自动操作已停止"; return false; }
         if (player.Creature.IsDead || state.IsGameOver) { status = "本局已经结束"; return false; }
         var tree = Godot.Engine.GetMainLoop() as SceneTree;
         if (tree?.Root == null) return false;
@@ -150,7 +161,7 @@ public static partial class LiveDecisions
                 if (!card.CanPlayTargeting(target)) continue;
                 var c = card; var t = target;
                 d.Add(ActionKind.PlayCard, "出 " + c.Title + TargetLabel(t),
-                    () => { RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(new PlayCardAction(c, t)); }, a:c, b:t);
+                    () => { if(!c.TryManualPlay(t))throw new InvalidOperationException("卡牌或目标已变化，请重新计算下一步"); }, a:c, b:t);
             }
         }
         foreach (var potion in UsablePotions(p, true))
@@ -164,7 +175,8 @@ public static partial class LiveDecisions
         return d;
     }
 
-    private static string TargetLabel(Creature? t) => t == null ? "" : t.IsPlayer ? " → 自己" : " → " + t.Monster?.Title.GetFormattedText();
+    private static string TargetLabel(Creature? t) => t == null ? "" : t.IsPlayer ? " → 自己"
+        : " → " + (t.Monster?.Title.GetFormattedText() ?? (t.IsPet ? "召唤物" : "目标"));
     private static IEnumerable<PotionModel> UsablePotions(Player p, bool combat) =>
         p.CanUseOrRemovePotions && !p.Creature.IsDead
             ? p.Potions.Where(x => !x.IsQueued && x.PassesCustomUsabilityCheck &&
@@ -317,19 +329,32 @@ public static partial class LiveDecisions
     private static string Fingerprint(RunState state,Player p,Decision d,object? overlay)
     {
         var b=new StringBuilder();
-        b.Append(RuntimeHelpers.GetHashCode(state)).Append('|').Append(state.TotalFloor).Append('|').Append(d.Kind)
+        b.Append(RuntimeHelpers.GetHashCode(state)).Append('|').Append(p.Character.Id.Entry).Append('|').Append(state.TotalFloor).Append('|').Append(d.Kind)
          .Append('|').Append(overlay==null?0:RuntimeHelpers.GetHashCode(overlay)).Append('|').Append(d.Selected).Append('|').Append(p.Gold);
         b.Append('|').Append(p.Creature.CurrentHp).Append('|').Append(p.Creature.Block);
         if(p.PlayerCombatState is { } pcs)
         {
             b.Append('|').Append(pcs.TurnNumber).Append('|').Append(pcs.Energy).Append('|').Append(pcs.Stars).Append('|').Append(pcs.Phase);
-            foreach(var card in pcs.Hand.Cards)b.Append('|').Append(RuntimeHelpers.GetHashCode(card)).Append(':').Append(card.CurrentUpgradeLevel)
-                .Append(':').Append(card.EnergyCost.GetWithModifiers(CostModifiers.All)).Append(':').Append(card.CurrentStarCost);
+            foreach(var card in pcs.Hand.Cards)
+            {
+                b.Append('|').Append(RuntimeHelpers.GetHashCode(card)).Append(':').Append(card.CurrentUpgradeLevel)
+                    .Append(':').Append(card.EnergyCost.GetWithModifiers(CostModifiers.All)).Append(':').Append(card.GetStarCostWithModifiers());
+                foreach(var variable in card.DynamicVars.OrderBy(v=>v.Key,StringComparer.Ordinal))
+                    b.Append(':').Append(variable.Key).Append('=').Append(variable.Value.BaseValue);
+            }
+            b.Append("|piles:").Append(pcs.DrawPile.Cards.Count).Append(',').Append(pcs.DiscardPile.Cards.Count)
+                .Append(',').Append(pcs.ExhaustPile.Cards.Count);
+            // Role-specific public resources can change while the hand/energy remain unchanged.
+            b.Append("|orbSlots:").Append(pcs.OrbQueue.Capacity);
+            foreach(var orb in pcs.OrbQueue.Orbs)b.Append('|').Append(orb.Id.Entry).Append(':').Append(orb.PassiveVal).Append(':').Append(orb.EvokeVal);
+            b.Append("|arrows:");
+            foreach(var arrow in pcs.Arrows)b.Append(arrow.Status).Append(',');
+            b.Append("|history:").Append(CombatManager.Instance.History.Entries.Count());
         }
         if(p.Creature.CombatState is { } cs)
             foreach(var c in cs.Creatures)
             {
-                b.Append('|').Append(RuntimeHelpers.GetHashCode(c)).Append(':').Append(c.CurrentHp).Append(':').Append(c.Block);
+                b.Append('|').Append(RuntimeHelpers.GetHashCode(c)).Append(':').Append(c.CurrentHp).Append('/').Append(c.MaxHp).Append(':').Append(c.Block);
                 foreach(var power in c.Powers)b.Append(':').Append(power.Id.Entry).Append('=').Append(power.Amount);
             }
         if(LiveObservationContext.Selection is { } selection)

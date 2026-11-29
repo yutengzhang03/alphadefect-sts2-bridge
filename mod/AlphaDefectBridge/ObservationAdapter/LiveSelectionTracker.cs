@@ -28,6 +28,11 @@ public static class LiveSelectionTracker
     public static CardSelectorPrefs? CurrentPreferences { get { lock (Gate) return _current?.Preferences; } }
     public static PotionModel? UsingPotion { get { lock (Gate) return _potion; } }
 
+    public static void Reset()
+    {
+        lock (Gate) { _current = null; _potion = null; }
+    }
+
     public static void Install(Harmony harmony)
     {
         foreach (var method in typeof(CardSelectCmd).GetMethods(BindingFlags.Public | BindingFlags.Static)

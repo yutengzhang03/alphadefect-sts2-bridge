@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "source_repository": "hmty-CHEN/AlphaDefect-Public",
+  "source_commit": "51b6ccba61d181740a040be0d76874a8f72ad544",
+  "game_version": "v0.114.0",
+  "models": [
+    {
+      "character": "IRONCLAD",
+      "display_name": "铁甲战士",
+      "file": "ironclad_ema_v24782.pt",
+      "path": "weights/ironclad_ema_v24782.pt",
+      "release": "weights-v6",
+      "url": "https://github.com/hmty-CHEN/AlphaDefect-Public/releases/download/weights-v6/ironclad_ema_v24782.pt",
+      "sha256": "78ba58312335b1a49823fdaf6aa263ee46f9dae46b5d4753bc609eb671588f20",
+      "bytes": 78429905,
+      "obs_format": 28,
+      "training_game_version": "v0.113.1",
+      "manifest_path": "weights/MANIFEST_v6.json"
+    },
+    {
+      "character": "SILENT",
+      "display_name": "静默猎手",
+      "file": "silent_ema_v26428.pt",
+      "path": "weights/silent_ema_v26428.pt",
+      "release": "weights-v4",
+      "url": "https://github.com/hmty-CHEN/AlphaDefect-Public/releases/download/weights-v4/silent_ema_v26428.pt",
+      "sha256": "800b8cc293d834661c890deb72fc7940ed85766e767e58a84cdd5495b6d85d82",
+      "bytes": 77698355,
+      "obs_format": 23,
+      "training_game_version": "v0.111.0",
+      "manifest_path": "weights/MANIFEST_v4.json"
+    },
+    {
+      "character": "DEFECT",
+      "display_name": "故障机器人",
+      "file": "student_e_v165018.pt",
+      "path": "weights/student_e_v165018.pt",
+      "release": "weights-v1",
+      "url": "https://github.com/hmty-CHEN/AlphaDefect-Public/releases/download/weights-v1/student_e_v165018.pt",
+      "sha256": "f51545673c578e0d2970a3cf1fd5cb47fd894bc4bbbdcfe962c2b472828ac44e",
+      "bytes": 77695155,
+      "obs_format": 19,
+      "training_game_version": "v0.111.0",
+      "manifest_path": "weights/MANIFEST_core.json"
+    },
+    {
+      "character": "REGENT",
+      "display_name": "储君",
+      "file": "regent_student_e8.pt",
+      "path": "weights/regent_student_e8.pt",
+      "release": "weights-v2",
+      "url": "https://github.com/hmty-CHEN/AlphaDefect-Public/releases/download/weights-v2/regent_student_e8.pt",
+      "sha256": "744256ed7049691f0e25c61d58f892d244cecc92ad34ec864c81dd21776c478d",
+      "bytes": 77698675,
+      "obs_format": 20,
+      "training_game_version": "v0.111.0",
+      "manifest_path": "weights/MANIFEST_v2.json"
+    },
+    {
+      "character": "NECROBINDER",
+      "display_name": "亡灵契约师",
+      "file": "necrobinder_raw_v25875.pt",
+      "path": "weights/necrobinder_raw_v25875.pt",
+      "release": "weights-v6",
+      "url": "https://github.com/hmty-CHEN/AlphaDefect-Public/releases/download/weights-v6/necrobinder_raw_v25875.pt",
+      "sha256": "587be7c75b4b19ecc2c8694894e12dc122d5db0da0a0738f94a07749a9d8d674",
+      "bytes": 78400958,
+      "obs_format": 28,
+      "training_game_version": "v0.113.1",
+      "manifest_path": "weights/MANIFEST_v6.json"
+    },
+    {
+      "character": "FOOL",
+      "display_name": "愚者",
+      "file": "fool_ema_v24181.pt",
+      "path": "weights/fool_ema_v24181.pt",
+      "release": "weights-v5",
+      "url": "https://github.com/hmty-CHEN/AlphaDefect-Public/releases/download/weights-v5/fool_ema_v24181.pt",
+      "sha256": "6ea4fdc5fbb49cb61558f45269a3b2194b54b9dce5969662bc64745a0e99241d",
+      "bytes": 78399301,
+      "obs_format": 27,
+      "training_game_version": "v0.113.1",
+      "manifest_path": "weights/MANIFEST_v5.json"
+    }
+  ]
+}

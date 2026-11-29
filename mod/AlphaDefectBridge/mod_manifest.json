@@ -1,9 +1,9 @@
 {
   "id": "AlphaDefectBridge",
-  "name": "AlphaDefect 铁甲助手",
+  "name": "AlphaDefect 全角色助手",
   "author": "Local deployment",
-  "description": "Local AlphaDefect Ironclad policy: auto, pause and one decision at a time.",
-  "version": "0.1.0",
+  "description": "Local AlphaDefect policies for all six characters, with draggable auto/pause/step controls.",
+  "version": "0.2.1",
   "has_pck": false,
   "has_dll": true,
   "affects_gameplay": true

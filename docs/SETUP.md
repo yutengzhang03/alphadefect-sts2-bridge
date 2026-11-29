@@ -1,6 +1,6 @@
 # Windows 本地部署
 
-本项目连接**可见的《Slay the Spire 2》游戏窗口**与本地 AlphaDefect 铁甲模型。当前适配游戏 **v0.114.0 public-beta / build 26909018**，使用 CPU、FP32、观测格式 **28**。更换游戏版本后需要重新检查兼容性。
+本项目连接**可见的《Slay the Spire 2》游戏窗口**与六个角色各自的本地 AlphaDefect 模型。当前适配游戏 **v0.114.0 public-beta / build 26909018**，仅限单人对局，使用 CPU、FP32。服务按当前角色选择权重及观测格式；更换游戏版本后需要重新检查兼容性。
 
 仓库只保存桥接代码、部署脚本和补丁。上游源码、模型权重、Python 环境、.NET SDK、游戏文件及本地日志均在首次部署时准备，不随本仓库发布。
 
@@ -49,25 +49,30 @@ uv venv --python 3.12 --seed .venv
 
 模型服务固定使用 `.venv/Scripts/python.exe`，无需激活环境。
 
-## 4. 下载铁甲权重并核对校验值
+## 4. 下载六角色权重并核对校验值
 
-只需要 `weights-v6` 中的 `ironclad_ema_v24782.pt`（约 78 MB），无需下载教师模型或其他角色。
+运行统一下载器，获取六份正式发布的角色模型（合计约 470 MB），无需教师模型池：
 
 ```powershell
-New-Item -ItemType Directory -Force weights | Out-Null
-$checkpoint = Join-Path (Get-Location) 'weights\ironclad_ema_v24782.pt'
-if (!(Test-Path -LiteralPath $checkpoint)) {
-    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/hmty-CHEN/AlphaDefect-Public/releases/download/weights-v6/ironclad_ema_v24782.pt' -OutFile $checkpoint
-}
-$expected = '78ba58312335b1a49823fdaf6aa263ee46f9dae46b5d4753bc609eb671588f20'
-$manifest = Get-Content .\AlphaDefect-Public\weights\MANIFEST_v6.json -Raw | ConvertFrom-Json
-$official = $manifest | Where-Object file -eq 'ironclad_ema_v24782.pt'
-if ($official.sha256 -ne $expected -or (Get-FileHash -LiteralPath $checkpoint -Algorithm SHA256).Hash -ne $expected) {
-    throw '铁甲模型校验失败，请检查下载文件；不要启动模型。'
-}
+.\.venv\Scripts\python.exe .\deployment\download_models.py
+# 只验证已有文件，不下载：
+.\.venv\Scripts\python.exe .\deployment\download_models.py --verify
 ```
 
-模型服务启动时也会检查权重 SHA-256。输入固定为 `obs_format=28`，不能改用上游铁甲默认的格式 29。
+下载来源、文件大小及 SHA-256 均登记在 [`character_models.json`](../deployment/character_models.json)，对应固定上游提交的官方模型清单。下载器可重复运行，会验证已有文件；遇到校验不符的文件会停止，不直接覆盖。
+
+| 角色 | 权重文件 | 观测格式 |
+|---|---|---:|
+| 铁甲战士 | `ironclad_ema_v24782.pt` | 28 |
+| 静默猎手 | `silent_ema_v26428.pt` | 23 |
+| 故障机器人 | `student_e_v165018.pt` | 19 |
+| 储君 | `regent_student_e8.pt` | 20 |
+| 亡灵契约师 | `necrobinder_raw_v25875.pt` | 28 |
+| 愚者 | `fool_ema_v24181.pt` | 27 |
+
+模型服务启动时校验全部已安装权重，启动器要求六份均校验通过。内存中只保留当前角色的一份模型；切换角色时重新加载，避免不同模型的全局输入配置相互影响。默认预加载铁甲。输入格式必须跟随登记表，不能改用上游当前默认值，例如铁甲默认格式 29。
+
+这些权重在 v0.111.0 或 v0.113.1 训练，v0.114.0 使用上游兼容编码；不保证复现论文旧游戏版本的胜率。
 
 ## 5. 配置游戏路径
 
@@ -105,11 +110,13 @@ if ($official.sha256 -ne $expected -or (Get-FileHash -LiteralPath $checkpoint -A
 
 只启动模型服务、不打开游戏可使用 `start.ps1 -NoGame`。已运行的游戏需要重启才能载入更新后的 DLL。
 
+安装完成后可直接双击根目录的 **“启动游戏助手.cmd”**；旧的“启动铁甲助手.cmd”作为兼容入口保留，同样支持六角色。升级本地推理服务后，应先结束旧版服务，再使用启动器启动新版；健康检查不匹配时不要并行启动多个占用相同端口的服务。
+
 ## 7. 在游戏中使用
 
-首次加载 Mod 时，到游戏的“设置 → 游戏设置 → 模组设置”中启用 **AlphaDefect 铁甲助手**，按游戏提示确认并重启。首次验证建议只启用这个助手，避免其他改变规则或卡牌的 Mod 影响输入。游戏会使用自己的 modded 存档区域。
+首次加载 Mod 时，到游戏的“设置 → 游戏设置 → 模组设置”中启用 **AlphaDefect 助手（AlphaDefectBridge）**，按游戏提示确认并重启。首次验证建议只启用这个助手，避免其他改变规则或卡牌的 Mod 影响输入。游戏会使用自己的 modded 存档区域。
 
-进入单人铁甲对局后，使用画面中的控制面板或快捷键：
+进入上述六个角色之一的单人对局后，助手会识别当前角色并选择对应权重。使用画面中的控制面板或快捷键：
 
 | 控制 | 行为 |
 |---|---|
@@ -128,9 +135,13 @@ if ($official.sha256 -ne $expected -or (Get-FileHash -LiteralPath $checkpoint -A
 Invoke-RestMethod http://127.0.0.1:18740/health
 ```
 
-应显示 `ready=true`、`character=IRONCLAD`、`obs_format=28`、`device=cpu`。模型日志位于 `logs/policy.log` 和 `logs/policy-stderr.log`；游戏连接日志位于游戏安装目录的 `mods/AlphaDefectBridge/bridge.log`。
+应显示 `service=alphadefect-policy`、`protocol_version=2`、`ready=true`、`all_models_verified=true`、`device=cpu`、`precision=fp32`。`supported_characters` 与 `available_characters` 应各含六个角色；`models` 列出各权重及校验结果。`current_character`、`model`、`obs_format` 表示当前加载的角色，随实际请求切换，并非固定为铁甲。
+
+模型日志位于 `logs/policy.log` 和 `logs/policy-stderr.log`；游戏连接日志位于游戏安装目录的 `mods/AlphaDefectBridge/bridge.log`。缺少模型或校验失败时，先运行 `download_models.py --verify` 排查，不要修改登记表中的校验值来跳过检查。
 
 游戏有面板但无法决策时先检查模型服务；没有面板时检查 Mod 安装目录、游戏版本及游戏日志。画面变化期间会等待动画完成；不支持的局面或操作失败会暂停，不继续提交旧动作。
+
+六角色模型服务已用真实无头游戏帧验证开局、地图和战斗输入，并与独立前向推理逐动作比对；角色来回切换也已验证。这不等于六角色所有可见界面、稀有事件或完整通关均已验证，遇到暂不支持的界面可暂停并手动处理。
 
 ## 来源与发布范围
 

@@ -1,10 +1,10 @@
-# AlphaDefect Ironclad visible-game deployment
+# AlphaDefect six-character visible-game deployment
 
-Local deployment verified on 2026-11-28 before repository publication. Validated local DLL SHA256: `AE5DB4D62C939FE120B3CDF3B957D32497D8E04A23356DB14993DF249EAB3DF8` (matches the packaged build).
+Current source version: **v0.2.1**. This update adds six-character model selection, movable controls, and per-run counter/control-state reset. The original Ironclad visible-game acceptance and the newer multi-character model checks are recorded separately below; the previous DLL hash is not an identifier for this updated build.
 
-Final visible-game acceptance: automatically claimed rewards, selected a card, opened the map, selected the next floor and played in the second combat. F8/F9/F10 were tested through actual keyboard input. The final F9 executed exactly one card and returned to paused mode. Opening the game's own Escape pause menu also prevented dispatch (count remained 11 over a three-second observation). Both reward-screen and combat step/auto/pause checks passed; see `deployment/test-output/live-controls-rewards.json`, `live-controls.json` and `final-live-status.json`. The game was left open at floor 2, combat turn 3, assistant paused. This is not a claim of a complete visible-game run or exhaustive event coverage.
+Original Ironclad visible-game acceptance: automatically claimed rewards, selected a card, opened the map, selected the next floor and played in the second combat. F8/F9/F10 were tested through actual keyboard input. F9 executed exactly one card and returned to paused mode. Opening the game's own Escape pause menu also prevented dispatch (count remained 11 over a three-second observation). Reward-screen and combat step/auto/pause checks passed; see `deployment/test-output/live-controls-rewards.json`, `live-controls.json` and `final-live-status.json`. These historical checks do not establish a complete visible-game run or all six characters' UI coverage.
 
-This local deployment adds a C# bridge and in-game controls to the released AlphaDefect Ironclad policy. The game remains visible. The bridge starts paused and supports automatic decisions, one decision at a time, pause, and recommendation only.
+This local deployment adds a C# bridge and in-game controls to the six released AlphaDefect policies. The game remains visible. The bridge starts paused and supports automatic decisions, one decision at a time, pause, and recommendation only.
 
 ## Installed target
 
@@ -13,15 +13,15 @@ This local deployment adds a C# bridge and in-game controls to the released Alph
 | Workspace | `<project-directory>` |
 | Game | Slay the Spire 2 v0.114.0 public-beta, Steam build 26909018 |
 | Game directory | `<game-directory>` (resolved from configuration or Steam libraries) |
-| Scope | Single-player Ironclad |
-| Checkpoint | `weights/ironclad_ema_v24782.pt`, official `weights-v6` release |
-| Checkpoint SHA256 | `78ba58312335b1a49823fdaf6aa263ee46f9dae46b5d4753bc609eb671588f20` |
-| Observation format | Explicitly 28; do not use the upstream Ironclad default 29 |
+| Scope | Single-player Ironclad, Silent, Defect, Regent, Necrobinder and Fool |
+| Checkpoints | Six official releases listed in `deployment/character_models.json`, each checked by SHA256 |
+| Warm-start policy | Ironclad `ironclad_ema_v24782.pt`; subsequent requests select the current character |
+| Observation formats | Ironclad 28; Silent 23; Defect 19; Regent 20; Necrobinder 28; Fool 27 |
 | Python | Project-local Python 3.12.15 in `.venv` |
 | Inference | PyTorch 2.15.0+cpu, FP32, greedy candidate argmax |
 | Build SDK | Portable .NET 9.0.321 in `runtime/dotnet` |
 
-The model was trained on v0.113.1. The upstream v0.114.0 adaptation aligns content features and preserves legacy observation formats; this does not establish the paper's win rate on the installed version. No search or retraining is enabled.
+The models were trained on v0.111.0 or v0.113.1, as recorded in the registry. The upstream v0.114.0 adaptation aligns content features and preserves legacy observation formats; this does not establish the paper's win rate on the installed version. No search or retraining is enabled.
 
 ## Architecture
 
@@ -35,24 +35,32 @@ Visible Steam game v0.114.0
                  │ base64 observation frame, decision ID
                  ▼
        Python policy_server.py — 127.0.0.1:18740
-       checksum check → parse format 28 → FP32 policy → candidate index/ranking
+       character/format/checksum checks → selected FP32 policy → candidate index/ranking
 ```
 
 The bridge executes game actions on Godot's main thread. Inference is asynchronous. Decision IDs, state fingerprints and a control epoch prevent dispatching stale results after pause or a changed state. A single-step budget is consumed once per selected action. A pending card effect may expose another selection; that selection is a separate decision. Pausing stops subsequent dispatch while an already started action finishes normally.
+
+The v0.2.1 counter belongs to the current run. Abandoning a run or entering a new run clears the action count, pending step/auto state and stale recommendations, and returns the controller to paused mode. It is not a persistent cumulative statistic restored across game restarts.
+
+Dragging the panel's title bar moves it; release saves the position and double-click resets it. This feature is implemented and compiles. Its complete visible drag/save/reset acceptance has not yet finished, so it is not listed as a passed visual test.
+
+The serial inference service keeps only one active model and lazily replaces it on a character change. This avoids cross-model contamination of the upstream process-global `features.ATTEND` setting. Installed checkpoint hashes are validated and cached against file size and modification time. Health reports the service identifier, protocol version 2, six supported/available characters, per-model hash verification and the currently loaded policy.
 
 The service accepts both fixed-length JSON and bounded HTTP chunked bodies, matching .NET's streaming JSON clients. It rejects the wrong character, wrong observation format, nonfinite features and nonzero privileged features. It binds to loopback. Inference and control services do not call a remote model API.
 
 ## Files and commands
 
-- `启动铁甲助手.cmd`: normal entry point; invokes `deployment/start.ps1`.
+- `启动游戏助手.cmd`: normal entry point; invokes `deployment/start.ps1`. `启动铁甲助手.cmd` remains a compatible alias for the same six-character service.
 - `deployment/start.ps1`: checks the exact game version, starts the hidden policy process if needed, waits for readiness, and launches through Steam. `-NoGame` only starts the policy service.
 - `deployment/build.ps1`: builds the Mod and packages the DLL, manifest, vocabulary, aliases and notices into `dist/AlphaDefectBridge`.
 - `deployment/install.ps1`: installs that package into the game's `mods/AlphaDefectBridge`; requires the game to be closed and the version to match.
 - `deployment/policy_server.py`: inference service, default port 18740.
+- `deployment/character_models.json`: pinned official checkpoint registry, including role, format, URL, size and SHA256.
+- `deployment/download_models.py`: downloads all six policies or verifies installed files with `--verify`.
 - `mod/AlphaDefectBridge/`: C# bridge implementation.
 - `deployment/build-headless.ps1`: builds and runs the headless engine's compatibility self-check.
 - `deployment/headless_smoke.py`: Windows single-engine model evaluation; avoids the upstream Linux-specific process selector and executable path assumptions.
-- `deployment/verify_policy_endpoint.py`: saved-frame parity, validation rejection and chunked HTTP tests.
+- `deployment/verify_policy_endpoint.py`: saved-frame parity, validation rejection and chunked HTTP tests; `--all-characters` adds real headless frames and model-switch checks for all six roles.
 - `deployment/verify_live_controls.py`: real-game step/auto/pause checks. It deliberately executes live actions; do not run it on a run you want to leave unchanged.
 - `deployment/runtime-manifest.json`, `deployment/requirements-lock.txt`: installed runtime and dependency versions.
 
@@ -68,6 +76,10 @@ From the workspace in PowerShell:
 The launcher uses Steam's `steam://rungameid/2868840` entry point so the game receives its expected Steam context. Steam must be installed and signed in. Runtime tools remain inside this workspace; no global Python or .NET PATH change is required.
 
 ## Verification performed
+
+### Run lifecycle regression (v0.2.1)
+
+`deployment/test-run-lifecycle.ps1` exercises the actual production controller's pure run-boundary transition through reflection, without starting Godot or changing saves. All 57 assertions passed: same-run frames retain the count, abandoning/cleanup/game-over/menu reset it, a direct replacement with the same seed starts at zero, pending inference is detached immediately, and session-prefixed IDs and callback guards reject old work. Saving/exiting and loading a run starts a new in-memory counter; the count is not persisted across reloads.
 
 The reports, raw frames, saved games, and local diagnostic logs named below remain in the original deployment and are intentionally ignored by Git. The verification scripts are tracked; generate new reports when testing your own installation.
 
@@ -87,6 +99,15 @@ The reports, raw frames, saved games, and local diagnostic logs named below rema
 - A real `Transfer-Encoding: chunked` request returned the same action as fixed-length input.
 - Evidence: `deployment/test-output/observation-parity.json` and `endpoint-verification.json`.
 
+### Six-character model service
+
+- All six official checkpoint files passed SHA256 and size validation.
+- 49 real headless frames covering each role's opening event, map and at least six combat decisions matched independent `PolicyValueNet.forward` argmax results exactly; Silent's nested selection was also exercised.
+- Switching back through all six roles, ending with Ironclad, preserved the expected actions.
+- A format-28 Ironclad frame submitted as Necrobinder was rejected by the observed character identity check, even though both roles use the same format number.
+- New-role load time measured roughly 0.12–0.30 seconds; subsequent inference roughly 5–18 ms in these fixtures. These are local test measurements, not guarantees.
+- Evidence: `deployment/test-output/multi-character-endpoint.json` and `endpoint-verification.json`. This verifies policy selection and inference, not complete visible-game runs for the other five characters.
+
 ### Visible game
 
 - The bridge loaded in the actual Steam game and displayed its control panel.
@@ -102,7 +123,7 @@ This is not a claim of a complete visible-game run or exhaustive coverage. Rare 
 
 The visible test uses the game's own `modded` save area under its Steam profile. A predeployment backup is retained in `backups/steam-before-alphadefect`. Original Mod settings are backed up in `backups/settings-before-mod-isolation.save`.
 
-Existing workshop Mod files were retained, with those Mods temporarily disabled for this deployment's verification. Their compatibility with AlphaDefectBridge is not established. The profile-specific one-off Mod isolation script is intentionally excluded from this repository. Use the game's Mod management UI to select the desired Mods.
+Existing workshop Mod files were retained, with other Mods temporarily disabled during the initial verification. UnlockTheSpire was subsequently enabled at the user's request; clicking its unlock control and confirming the resulting unlocks has not been completed. Enabling it alone must not be reported as successfully unlocking all characters. Compatibility with other Mods is not established. The profile-specific one-off Mod isolation script is intentionally excluded from this repository. Use the game's Mod management UI to select the desired Mods.
 
 The headless engine uses `runtime/headless-user`, separate from player saves. Its only upstream source modification is an optional `STS2_USER_DIR` override in `game-v0.114.0/engine/Sts2Headless/VirtualFs.cs`. Game assemblies and extracted localization needed for headless tests are cached locally in `runtime/game/v0.114.0`.
 
@@ -120,7 +141,7 @@ If the model service stops, rerun the launcher and issue a new step/auto command
 
 - [AlphaDefect paper](https://arxiv.org/abs/2611.31076).
 - [AlphaDefect-Public](https://github.com/hmty-CHEN/AlphaDefect-Public), local source commit `51b6ccba61d181740a040be0d76874a8f72ad544`, MIT for the project's own code and weights. The repository's `NOTICE.md` identifies third-party materials and confirms that the author's original live-game Mod/driver are not included.
-- [Official Ironclad weights-v6 release](https://github.com/hmty-CHEN/AlphaDefect-Public/releases/tag/weights-v6).
+- [Official weight releases](https://github.com/hmty-CHEN/AlphaDefect-Public/releases); exact per-character assets and SHA256 values are pinned in `deployment/character_models.json`.
 - [v0.114.0 adaptation](https://github.com/hmty-CHEN/AlphaDefect-Public/tree/main/game-v0.114.0).
 - [STS2MCP](https://github.com/Gennadiyev/STS2MCP), MIT, used as a reference for visible-game action routing. Calls in this bridge were checked against the installed v0.114.0 game APIs. Its notice is retained in `mod/AlphaDefectBridge/Actions/THIRD_PARTY_NOTICE.txt` and the installed package.
 
